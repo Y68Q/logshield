@@ -1,0 +1,801 @@
+<!doctype html>
+<!-- LogShield v1.1 | Created by Yousef Madi | https://github.com/Y68Q | MIT License -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Yousef Madi">
+<title>LogShield - local log masker</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#eef1f5; --panel:#ffffff; --panel2:#f6f8fb; --line:#d5dbe4; --text:#1c2430; --muted:#5d6b7e;
+  --accent:#1f5fbf; --accent-ink:#ffffff; --tok:#8a5300; --tok-bg:#fff0cf; --sec:#a3261a; --sec-bg:#ffdad5;
+  --ok:#17784a; --warn:#a15c00; --bad:#a3261a;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#161d27; --panel:#1f2937; --panel2:#243142; --line:#34445a; --text:#e4eaf2; --muted:#93a3b8;
+    --accent:#5aa2ff; --accent-ink:#0c1522; --tok:#ffcf70; --tok-bg:#4a3810; --sec:#ff9a8d; --sec-bg:#52211c;
+    --ok:#4cc38a; --warn:#f0b24a; --bad:#ff8a7d;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+button,select,textarea,input{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
+.by{font-weight:400;font-size:13px;color:var(--muted);margin-left:8px}
+.by b{color:var(--text);font-weight:600}
+.about{max-width:640px}
+.about a{color:var(--accent)}
+.sig{font-size:20px;font-weight:650;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:12.5px}
+.badge{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--ok);color:var(--ok);padding:4px 10px;border-radius:999px;font-size:12.5px}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+main{padding:16px 20px 28px;max-width:1500px;margin:0 auto}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.panes{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-width:0}
+.card>.hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.card>.hd b{font-weight:600}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.btn{border:1px solid var(--line);background:var(--panel2);padding:6px 11px;border-radius:6px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+textarea.log,.out{font:12.5px/1.5 var(--mono);width:100%;height:340px;resize:vertical;border:0;background:transparent;padding:12px;margin:0;overflow:auto;white-space:pre-wrap;word-break:break-all;min-height:200px}
+textarea.log{outline-offset:-2px}
+.out .t{background:var(--tok-bg);color:var(--tok);border-radius:3px;padding:0 2px}
+.out .s{background:var(--sec-bg);color:var(--sec);border-radius:3px;padding:0 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid var(--line);min-height:40px;align-items:center}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px}
+.chip b{font-weight:650;margin-left:4px}
+.chip.btnchip{cursor:pointer}
+.chip.btnchip:hover{border-color:var(--accent)}
+.tabs{display:flex;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{border:1px solid transparent;border-bottom:0;background:none;padding:8px 14px;border-radius:6px 6px 0 0;cursor:pointer;color:var(--muted)}
+.tab[aria-selected="true"]{background:var(--panel);border-color:var(--line);color:var(--text);font-weight:600;position:relative;top:1px}
+.panel{background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:16px}
+.panel[hidden]{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px 24px}
+.opt{display:flex;gap:10px;align-items:flex-start}
+.opt input[type=checkbox]{margin-top:3px}
+.opt small{display:block;color:var(--muted);font-size:12px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:16px}
+.fields label{font-weight:600;display:block;margin-bottom:4px}
+.fields small{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+.fields textarea,.unm textarea{width:100%;height:110px;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:8px;font:12.5px/1.45 var(--mono);resize:vertical}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-all}
+th{color:var(--muted);font-weight:600}
+td.mono,.mono{font-family:var(--mono);font-size:12.5px}
+.blur td.orig{filter:blur(6px);transition:filter .15s}
+.blur td.orig:hover{filter:none}
+.find{border-left:3px solid var(--warn);background:var(--panel2);padding:8px 12px;border-radius:0 6px 6px 0;margin:8px 0}
+.find.good{border-color:var(--ok)}
+.find code{font-family:var(--mono);font-size:12.5px}
+.unm{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.unm{grid-template-columns:1fr}}
+.unm textarea{height:260px}
+.note{color:var(--muted);font-size:12.5px;margin:6px 0 12px}
+.help h3{margin:18px 0 6px;font-size:14px}
+.help ul{margin:6px 0 6px 18px;padding:0}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:8px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .15s}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>LogShield<span class="by">by <b>Yousef Madi</b></span></h1>
+    <div class="sub">Created by Yousef Madi. Mask logs on this machine before they go anywhere else. Built for FortiSIEM raw, XML and JSON events.</div>
+  </div>
+  <div class="badge" title="The page ships with a Content-Security-Policy of default-src 'none', so the browser blocks every network request from this page."><i></i>Offline. Network blocked by CSP</div>
+</header>
+
+<main>
+  <div class="panes">
+    <section class="card" aria-label="Original log">
+      <div class="hd">
+        <b>Original log</b>
+        <div class="tools">
+          <button class="btn" id="btnOpen" type="button">Open file</button>
+          <input type="file" id="fileIn" hidden>
+          <button class="btn danger" id="btnClear" type="button">Wipe everything</button>
+          <button class="btn primary" id="btnMask" type="button" title="Ctrl+Enter">Mask</button>
+        </div>
+      </div>
+      <textarea class="log" id="inp" spellcheck="false" placeholder="Paste raw, XML or JSON log lines here, or drop a file. Press Ctrl+Enter to mask. Several lines at once are fine, and the same value always gets the same token."></textarea>
+      <div class="chips" id="inInfo"><span class="sub">Nothing is stored. Tokens live in memory until you wipe or close the tab.</span></div>
+    </section>
+
+    <section class="card" aria-label="Masked log">
+      <div class="hd">
+        <b>Masked output</b>
+        <div class="tools">
+          <button class="btn" id="btnCopy" type="button">Copy</button>
+          <button class="btn" id="btnSave" type="button">Save .txt</button>
+        </div>
+      </div>
+      <div class="out" id="out" tabindex="0" aria-live="polite"></div>
+      <div class="chips" id="stats"><span class="sub">Masked counts show here.</span></div>
+    </section>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="review">Review</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="settings">Settings</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="unmask">Restore from AI reply</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="mapping">Token map</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="selftest">Self-test</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="help">What gets masked</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="about">About</button>
+  </div>
+
+  <div class="panel" id="p-review" role="tabpanel">
+    <div id="reviewBody"><span class="sub">Run a mask first. This tab re-scans the masked output for anything that still looks sensitive and suggests internal names worth adding to your keyword list.</span></div>
+  </div>
+
+  <div class="panel" id="p-settings" role="tabpanel" hidden>
+    <div class="fields" style="margin:0 0 14px"><div><label for="o_preset">Preset</label><small>Quick starting points. You can still change any option afterwards.</small>
+      <select id="o_preset"><option value="">Custom</option><option value="balanced">Balanced (default)</option><option value="strict">Strict (share outside the company)</option><option value="hunting">Hunting friendly (keep public IPs)</option></select></div></div>
+    <div class="grid">
+      <label class="opt"><input type="checkbox" checked disabled><span>Secrets, always on<small>Passwords, tokens, API keys, JWTs, cookies, auth headers, private keys. Replaced with {SECRET} and never stored in the token map.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_fields" data-persist checked><span>Sensitive fields<small>user, host, domain, customer, device and machine IDs in key=value, [key]="value", JSON and XML.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_ips" data-persist checked><span>IPv4 addresses<small>Internal and public get separate token families so direction stays readable.</small></span></label>
+      <label class="opt"><span style="margin-left:26px">Public IPs<br>
+        <select id="o_pub" data-persist><option value="mask">Mask them</option><option value="keep">Keep them (internal only masked)</option></select>
+        <small>Keep is useful for threat hunting, but your own public ranges will show.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_net" data-persist checked><span>IPv6 and MAC addresses</span></label>
+      <label class="opt"><input type="checkbox" id="o_email" data-persist checked><span>Email addresses and UPNs</span></label>
+      <label class="opt"><input type="checkbox" id="o_fqdn" data-persist checked><span>Hostnames and domains<small>Includes short host names that appear once as an FQDN.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_vendor" data-persist checked><span>Keep public vendor domains<small>microsoft.com, fortinet.com and similar stay. Tenant names such as x.onmicrosoft.com or x.servicebus.windows.net are still masked.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_win" data-persist checked><span>Windows identity data<small>DOMAIN\user, SIDs (RID kept), C:\Users\name, \\server\share, "Account Name:" style text.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_known" data-persist checked><span>Keep well-known accounts<small>Administrator, root, SYSTEM, Guest, ANONYMOUS LOGON, DWM-1 and so on.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_guid" data-persist checked><span>All GUIDs<small>Tenant, object and machine IDs.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_pii" data-persist checked><span>Personal data patterns<small>Payment cards (Luhn checked), IBAN (checksum checked), SSN, phone numbers with +country code.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_qid" data-persist checked><span>Qatar ID style numbers<small>11 digits starting with 2 or 3. Turn off if byte counters get hit.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_subject" data-persist checked><span>Email subjects<small>Subject fields and Subject: header lines. Turn off only if you need phishing subject wording for a hunt.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_syslog" data-persist checked><span>Reporting host in syslog header<small>The name right after the timestamp, like CIS-anything.MAD.LOCAL in your sample.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_prop" data-persist checked><span>Catch the same values in free text<small>If a user or host was masked once, every other mention of it is masked too (3+ characters).</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_qv" data-persist><span>Mask every URL query value<small>Secret-looking parameters are always masked. This flag also hides normal ones.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_reqpath" data-persist><span>Mask web path segments<small>/newcis/Admin/x.js becomes /{PATH_1}/{PATH_2}/{PATH_3}.js. Hides app structure but also hides attack paths.</small></span></label>
+      <label class="opt"><input type="checkbox" id="o_b64" data-persist><span>Mask long base64 blobs<small>Off by default because it also hides PowerShell encoded commands you may want to hunt.</small></span></label>
+    </div>
+    <div class="fields">
+      <div><label for="o_custom">Always mask these words</label><small>One per line. Company, client names, internal app names, NetBIOS domain. Case-insensitive, matches inside words.</small><textarea id="o_custom" data-persist spellcheck="false" placeholder="newcis&#10;madi&#10;clinic12"></textarea></div>
+      <div><label for="o_allow">Never mask these values</label><small>One per line. Exact values, such as 8.8.8.8 or a known scanner host.</small><textarea id="o_allow" data-persist spellcheck="false"></textarea></div>
+      <div><label for="o_extra">Extra field names to mask</label><small>One per line as name or name=CATEGORY. Categories: USER HOST DOMAIN ORG ID SECRET VALUE. Default is VALUE.</small><textarea id="o_extra" data-persist spellcheck="false" placeholder="phCustId=ORG&#10;fileOwner=USER"></textarea></div>
+    </div>
+    <p class="note"><label><input type="checkbox" id="o_remember"> Remember these settings in this browser. Only settings are saved, never logs or tokens.</label></p>
+  </div>
+
+  <div class="panel" id="p-unmask" role="tabpanel" hidden>
+    <p class="note">Paste the answer you got back from an AI tool. Tokens from this session are swapped back to the real values. Secrets stay masked on purpose.</p>
+    <div class="unm">
+      <div><textarea id="uIn" class="log" style="border:1px solid var(--line);border-radius:6px" spellcheck="false" placeholder="AI reply with {USER_1}, {IP_INT_2} and so on"></textarea></div>
+      <div><textarea id="uOut" class="log" style="border:1px solid var(--line);border-radius:6px" readonly></textarea></div>
+    </div>
+    <div class="tools" style="margin-top:10px"><button class="btn primary" id="btnUn" type="button">Restore</button><button class="btn" id="btnUnCopy" type="button">Copy restored text</button><span class="sub" id="unInfo"></span></div>
+  </div>
+
+  <div class="panel" id="p-mapping" role="tabpanel" hidden>
+    <p class="note">Originals are blurred until you hover. This table holds real values, so treat an export like the original log.</p>
+    <div class="tools" style="margin-bottom:10px">
+      <button class="btn" id="btnExport" type="button">Export map (.json)</button>
+      <button class="btn" id="btnImport" type="button">Import map</button>
+      <input type="file" id="mapIn" accept=".json,application/json" hidden>
+      <button class="btn danger" id="btnNew" type="button">New session (reset tokens)</button>
+    </div>
+    <div style="overflow-x:auto"><table id="mapTbl" class="blur"><thead><tr><th>Token</th><th>Type</th><th>Original</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="panel" id="p-selftest" role="tabpanel" hidden>
+    <p class="note">Runs built-in fake logs through the engine with default settings and checks that sensitive values are gone and useful context is kept. Your current token map is not touched.</p>
+    <div class="tools" style="margin-bottom:10px"><button class="btn primary" id="btnTest" type="button">Run self-test</button><span class="sub" id="testInfo"></span></div>
+    <table id="testTbl"><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="panel about" id="p-about" role="tabpanel" hidden>
+    <div class="sig">LogShield</div>
+    <p>Created and maintained by <b>Yousef Madi</b>.</p>
+    <p>Version 1.1. Released under the MIT License. Source and updates at <a href="https://github.com/Y68Q" target="_blank" rel="noopener noreferrer">github.com/Y68Q</a>.</p>
+    <p class="note">Masking is heuristic. It lowers risk but does not replace your own review before any log leaves your organisation.</p>
+  </div>
+
+  <div class="panel help" id="p-help" role="tabpanel" hidden>
+    <h3>Why this exists</h3>
+    <p>Logs routinely carry identities, internal topology and credentials. Logging guidance from OWASP says to keep passwords, session IDs, access tokens, keys and personal data out of logs or to mask, hash or remove them, and to treat IP addresses and device identifiers as sensitive. This tool applies the same data classes before a log leaves your workstation.</p>
+    <h3>Masked by default</h3>
+    <ul>
+      <li>Credentials: passwords, tokens, API keys (AWS, GitHub, Slack, Google, Stripe), JWTs, Bearer and Basic values, cookies, private key blocks, passwords in URLs and command-line flags.</li>
+      <li>Identity: usernames, DOMAIN\user, emails, UPNs, SIDs, profile folders, customer or tenant names, phone numbers, national ID style numbers, cards, IBAN.</li>
+      <li>Infrastructure: internal and public IPv4, IPv6, MAC, hostnames, FQDNs, UNC servers, machine GUIDs and device serials.</li>
+      <li>Kept on purpose: timestamps, time zones, event IDs, ports, status codes, user agents, file hashes, process paths, command lines and well-known accounts, because they carry the hunting value.</li>
+    </ul>
+    <h3>Limits you should know</h3>
+    <ul>
+      <li>Pattern masking is strong on structured and labelled data, but it cannot know that a bare word such as a short host name or a project name is private. Use the keyword list and the suggestions on the Review tab.</li>
+      <li>Positional formats such as Palo Alto CSV have no field names, so user names without a domain prefix are only caught if they appeared elsewhere or are in your keyword list.</li>
+      <li>Always skim the masked output once before pasting it into any external service.</li>
+      <li>Works in current Chrome, Edge and Firefox. Open the file straight from disk, no server needed.</li>
+    </ul>
+  </div>
+</main>
+<footer style="text-align:center;color:var(--muted);font-size:12.5px;padding:0 0 24px">LogShield v1.1. Created by <b>Yousef Madi</b>. MIT License. <a href="https://github.com/Y68Q/logshield" style="color:var(--accent)">github.com/Y68Q/logshield</a></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ======================= ENGINE ======================= */
+const Engine = (() => {
+  const state = { map: new Map(), rev: new Map(), counters: {}, stats: {}, alias: new Map() };
+  let allow = new Set();
+
+  const DEFAULTS = { fields:true, ips:true, publicIp:'mask', net:true, email:true, fqdn:true, vendor:true, win:true, known:true,
+    guid:true, pii:true, qid:true, subject:true, syslog:true, prop:true, qv:false, reqpath:false, b64:false, custom:[], allow:[], extra:[] };
+
+  const KEYS = {
+    USER:'user username usrname usr uname userid login loginname logonuser account accountname samaccountname subjectusername targetusername subjectaccount targetaccount srcuser dstuser destuser suser duser unauthuser upn userprincipalname initiatedby actor initiator owner displayname fullname firstname lastname givenname surname callerusername',
+    HOST:'host hostname srcname dstname destname devname devicename computer computername workstation workstationname machine machinename reptdevname reptname srchost srchostname dsthostname desthostname shost dhost dvchost sourcehostname targethostname servername clientname fqdn netbiosname targetservername callercomputername sourceworkstation',
+    DOMAIN:'domain accountdomain subjectdomainname targetdomainname userdomain logondomain dnsdomain workgroup suppliedrealmname realm',
+    ORG:'customer customername company companyname org organization orgname organizationname tenant tenantname',
+    ID:'machineguid deviceid devid tenantid objectid userobjectid targetobjectid serial serialnumber uuid guid assetid imei hwid hardwareid subscriptionid customerid accountid',
+    SECRET:'password passwd pwd pass secret clientsecret token accesstoken refreshtoken idtoken apikey authorization cookie setcookie sessionid sessiontoken sig signature connectionstring privatekey credential credentials passphrase otp psk presharedkey licensekey community authkey authtoken xapikey',
+    SUBJECT:'subject emailsubject mailsubject messagesubject',
+    PHONE:'phone mobile telephone msisdn',
+    NATID:'ssn nationalid qid passport passportnumber iban cardnumber creditcard dob birthdate idnumber'
+  };
+  const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  function buildKeyMap(o) {
+    const m = new Map();
+    for (const [cat, list] of Object.entries(KEYS)) {
+      if (cat === 'SUBJECT') { if (!o.subject) continue; }
+      else if (!o.fields && cat !== 'SECRET') continue;
+      list.split(' ').forEach(k => m.set(k, cat));
+    }
+    (o.extra || []).forEach(line => {
+      const [n, c] = line.split('=');
+      const cat = (c || 'VALUE').trim().toUpperCase();
+      if (n && n.trim()) m.set(norm(n), ['USER','HOST','DOMAIN','ORG','ID','SECRET','VALUE','PHONE','NATID'].includes(cat) ? cat : 'VALUE');
+    });
+    return m;
+  }
+
+  const KNOWN = new Set(['-','system','local service','localservice','network service','networkservice','anonymous logon','administrator','guest','root','admin','nt authority','builtin','workgroup','defaultaccount','krbtgt','localhost','n/a','none','null','unknown','nobody']);
+  const isKnown = v => { const l = v.trim().toLowerCase(); return KNOWN.has(l) || /^(dwm|umfd)-\d+$/.test(l); };
+  const STOP = new Set(['the','and','for','not','set','get','put','log','win','all','new','run','use','url','pid','sid','api','tcp','udp','dns','ssh','rdp','smb','ldap','http','https','true','false','none','null','host','user','name','type','info','data','file','path','error','success','failure','failed','event']);
+
+  const TLDS = new Set(('com net org edu gov mil int io co me info biz us uk de fr ru cn jp in au ca qa jo ae sa kw bh om eg lb sy iq tr ir il pk bd lk ng za ke ma dz tn ly sd ye nl be es it ch se no dk fi cz gr pt br mx ar cl nz sg hk tw kr th vn my ph local lan corp internal intranet home localdomain domain private test example cloud online site xyz top tech tv ws mobi asia eu ai live shop store blog news email systems network group services solutions health care clinic hospital bank').split(' '));
+  const TENANT = ['onmicrosoft.com','sharepoint.com','azurewebsites.net','windows.net','azure-api.net','azure.net','azureedge.net','cloudapp.azure.com','trafficmanager.net'];
+  const VENDOR = ['microsoft.com','windows.com','windowsupdate.com','office.com','office365.com','microsoftonline.com','live.com','msftconnecttest.com','azure.com','digicert.com','verisign.com','fortinet.com','fortiguard.com','paloaltonetworks.com','trendmicro.com','crowdstrike.com','google.com','googleapis.com','gstatic.com','apple.com','mozilla.org','w3.org','ubuntu.com','github.com','qualys.com','adobe.com','cloudflare.com','akamai.net','symantec.com','sophos.com'];
+
+  const TOKRE = /(\{[A-Z]+(?:_[A-Z]+)*(?:_\d+)?\})/;
+  const IPV4 = /(?<![\w.\-])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\w\-]|\.\d)/g;
+  const EMAILRE = /[A-Za-z0-9._%+'\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}/g;
+  const GUIDRE = /(?<![0-9A-Fa-f\-])[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}(?![0-9A-Fa-f\-])/g;
+  const FQDNRE = /(?<![\w@.\-])(?:[A-Za-z0-9_](?:[A-Za-z0-9_\-]*[A-Za-z0-9_])?\.)+[A-Za-z]{2,24}(?![\w\-])/g;
+  const JWTRE = /\beyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]*/g;
+  const CLOUDKEYRE = /\b(?:AKIA|ASIA|AGPA|AIDA)[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[baprs]-[A-Za-z0-9-]{10,}|\bAIza[0-9A-Za-z_\-]{35}|\b[sr]k_live_[A-Za-z0-9]{16,}|\bglpat-[\w\-]{20,}/g;
+
+  const bump = (c, n = 1) => { state.stats[c] = (state.stats[c] || 0) + n; };
+  function tok(cat, val) {
+    const v = val.trim();
+    if (!v) return val;
+    const k = v.toLowerCase();
+    if (allow.has(k)) return val;
+    let e = state.map.get(k);
+    if (!e) {
+      const n = (state.counters[cat] = (state.counters[cat] || 0) + 1);
+      e = { token: '{' + cat + '_' + n + '}', original: v, cat };
+      state.map.set(k, e); state.rev.set(e.token, v);
+    }
+    bump(e.cat);
+    return val.replace(v, () => e.token);
+  }
+  const splitApply = (t, fn) => t.split(TOKRE).map((p, i) => i % 2 ? p : fn(p)).join('');
+  const isIp = v => /^(?:\d{1,3}\.){3}\d{1,3}$/.test(v) || (v.includes(':') && /^[0-9a-f:]+$/i.test(v));
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function hostTok(val) {
+    const r = tok('HOST', val), v = val.trim();
+    if (r !== val && v.includes('.')) {
+      const f = v.split('.')[0];
+      if (f.length >= 3 && !/^\d+$/.test(f)) state.alias.set(f.toLowerCase(), state.map.get(v.toLowerCase()).token);
+    }
+    return r;
+  }
+  function byCat(cat, val, o) {
+    if (cat === 'SECRET') { bump('SECRET'); return '{SECRET}'; }
+    const v = val.trim();
+    if (!v || v === '-' || /^\{[A-Z_0-9]+\}$/.test(v)) return val;
+    if (cat === 'USER') {
+      if (o.known && isKnown(v)) return val;
+      if (v.includes('@')) return tok('EMAIL', val);
+      const b = v.indexOf('\\');
+      if (b > 0 && v.indexOf('\\\\') < 0) {
+        const d = v.slice(0, b), u = v.slice(b + 1);
+        return (isKnown(d) ? d : tok('DOMAIN', d)) + '\\' + ((o.known && isKnown(u)) ? u : tok('USER', u));
+      }
+      return tok('USER', val);
+    }
+    if (cat === 'HOST') { if (isIp(v) || (o.known && isKnown(v))) return val; return hostTok(val); }
+    if (cat === 'DOMAIN') { if (isKnown(v)) return val; return tok('DOMAIN', val); }
+    return tok(cat, val);
+  }
+
+  /* ---- passes ---- */
+  function maskSecrets(t) {
+    const S = () => { bump('SECRET'); return '{SECRET}'; };
+    t = t.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, S);
+    t = t.replace(JWTRE, S);
+    t = t.replace(CLOUDKEYRE, S);
+    t = t.replace(/\b(Bearer|Basic|Negotiate|NTLM|Digest)(\s+)[A-Za-z0-9._~+\/=\-]{12,}/g, (m, a, b) => { bump('SECRET'); return a + b + '{SECRET}'; });
+    t = t.replace(/\b(Authorization|Proxy-Authorization|Cookie|Set-Cookie|X-Api-Key|X-Auth-Token)(\s*:\s*)([^\r\n"]+)/gi, (m, a, b, c) => { if (/^\{SECRET\}$/.test(c.trim())) return m; bump('SECRET'); return a + b + '{SECRET}'; });
+    t = t.replace(/(--?pass(?:word)?|\/pass(?:word)?|-pwd?)([ =:]+)(?!\{)([^\s"']+)/gi, (m, a, b) => { bump('SECRET'); return a + b + '{SECRET}'; });
+    t = t.replace(/([a-z][a-z0-9+.\-]*:\/\/)([^\s\/@:"'{]+):([^\s\/@"']+)@/gi, (m, p, u) => { bump('SECRET'); return p + tok('USER', u) + ':{SECRET}@'; });
+    return t;
+  }
+  function maskSyslog(t, o) {
+    return t.replace(/^((?:<\d{1,3}>)?(?:\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?|[A-Z][a-z]{2}\s{1,2}\d{1,2}\s\d{2}:\d{2}:\d{2})[ \t]+)([^\s{]+)(?=[ \t])/gm,
+      (m, p, h) => (isIp(h) || (o.known && isKnown(h))) ? m : p + hostTok(h));
+  }
+  function maskXml(t, o, km) {
+    t = t.replace(/(<(?:Data|Attribute|Field|Property)\b[^>]*?\bName\s*=\s*(["'])([^"']+)\2[^>]*>)([^<]+)(<\/)/gi, (m, open, q, name, val, close) => {
+      const cat = km.get(norm(name)); if (!cat) return m;
+      return open + byCat(cat, val, o) + close;
+    });
+    t = t.replace(/<([A-Za-z][\w:.\-]*)((?:\s[^>]*)?)>([^<>]+)<\/\1>/g, (m, tag, attrs, val) => {
+      const cat = km.get(norm(tag)); if (!cat) return m;
+      return '<' + tag + attrs + '>' + byCat(cat, val, o) + '</' + tag + '>';
+    });
+    return t;
+  }
+  function maskKV(t, o, km) {
+    const re = /(?<![A-Za-z0-9_.\-])(["'\[]?)([A-Za-z_][A-Za-z0-9_.\-]{0,48})(["'\]]?)(\s*[=:]\s*)/g;
+    let out = '', last = 0, m;
+    while ((m = re.exec(t))) {
+      const cat = km.get(norm(m[2]));
+      if (!cat) continue;
+      let i = m.index + m[0].length, q = '', valStart, end, val = null;
+      if (t.startsWith('\\"', i)) q = '\\"'; else if (t[i] === '"' || t[i] === "'") q = t[i];
+      if (q) {
+        const s = i + q.length; let j = s;
+        while (j < t.length && j < s + 400) {
+          if (q === '\\"') { if (t.startsWith('\\"', j)) break; j++; }
+          else { if (t[j] === '\\') { j += 2; continue; } if (t[j] === q) break; j++; }
+        }
+        if (j < t.length && j < s + 400) { val = t.slice(s, j); valStart = s; end = j; }
+      } else {
+        let j = i; while (j < t.length && !/[\s,;"'\]<>&|)]/.test(t[j])) j++;
+        val = t.slice(i, j); valStart = i; end = j;
+        if (val.startsWith('//')) val = null;
+      }
+      if (!val || !val.trim()) continue;
+      const rep = byCat(cat, val, o);
+      if (rep === val) continue;
+      out += t.slice(last, valStart) + rep; last = end; re.lastIndex = end;
+    }
+    return out + t.slice(last);
+  }
+  function maskWinText(t, o) {
+    const W = { 'account name':'USER','user name':'USER','target account name':'USER','account domain':'DOMAIN','target domain':'DOMAIN','supplied realm name':'DOMAIN','workstation name':'HOST','source workstation':'HOST','client name':'HOST','caller computer name':'HOST','target server name':'HOST','computer name':'HOST' };
+    return t.replace(/\b(Account Name|User Name|Target Account Name|Account Domain|Target Domain|Supplied Realm Name|Workstation Name|Source Workstation|Client Name|Caller Computer Name|Target Server Name|Computer Name)([ \t]*:[ \t]*)([^\r\n\t]*?)([ \t]*)(?=\r|\n|\t|$)/gmi,
+      (m, k, sep, val, tail) => { const c = W[k.toLowerCase()]; return k + sep + byCat(c, val, o) + tail; });
+  }
+  function maskSubjectLines(t) {
+    return t.replace(/^([ \t]*Subject[ \t]*:[ \t]*)(.+?)[ \t]*$/gim, (m, p, s) => /^\{[A-Z_0-9]+\}$/.test(s.trim()) ? m : p + tok('SUBJECT', s));
+  }
+  function maskEmails(t) { return t.replace(EMAILRE, m => tok('EMAIL', m)); }
+  function maskQuery(t) {
+    return splitApply(t, p => p.replace(/([?&;])([A-Za-z0-9_.\-]+)=([^&\s"'#;{]*)/g, (m, s, k, v) => v ? s + k + '=' + (bump('QV'), '{QV}') : m));
+  }
+  function maskWin(t, o) {
+    t = t.replace(/(\\{2,4})([A-Za-z0-9._\-]+)(?=\\)/g, (m, b, h, off, str) => {
+      const p = str[off - 1] || '';
+      if (/[\w:.\\]/.test(p) && p !== '\\') return m;
+      if (p === '\\') return m;
+      if (isIp(h)) return m;
+      return b + hostTok(h);
+    });
+    t = t.replace(/((?:^|[\\\/])(?:Users|Documents and Settings)(?:\\{1,2}|\/)|\/home\/)([^\\\/"'<>:|*?{\r\n\s]+)/gi, (m, pre, name) => {
+      if (/^(public|default|default user|all users|%username%|\$user)$/i.test(name) || (o.known && isKnown(name))) return m;
+      return pre + tok('USER', name);
+    });
+    t = t.replace(/(?<![\w\\\/:.\-{])([A-Za-z][\w\-]{1,30}(?:\.[A-Za-z][\w\-]*){0,3})(\\{1,2})([A-Za-z0-9][\w.$\-]{0,40})(?![\w\\])/g, (m, d, b, u) => {
+      if (/^(authority|service|manager|host|builtin|workgroup|hklm|hkcu|hku|hkcr|hkey_[a-z_]+)$/i.test(d)) return m;
+      return (isKnown(d) ? d : tok('DOMAIN', d)) + b + ((o.known && isKnown(u)) ? u : tok('USER', u));
+    });
+    t = t.replace(/\bS-1-5-21-(\d+-\d+-\d+)(-\d+)?\b/g, (m, a, rid) => 'S-1-5-21-' + tok('SID', a) + (rid || ''));
+    t = t.replace(/\bS-1-12-1-(\d+-\d+-\d+-\d+)\b/g, (m, a) => 'S-1-12-1-' + tok('SID', a));
+    return t;
+  }
+  function luhn(d) { let s = 0, alt = false; for (let i = d.length - 1; i >= 0; i--) { let n = +d[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } s += n; alt = !alt; } return s % 10 === 0; }
+  function ibanOk(s) {
+    const r = s.slice(4) + s.slice(0, 4); let rem = 0;
+    for (const ch of r) { const v = /[A-Z]/.test(ch) ? ch.charCodeAt(0) - 55 : +ch; rem = (rem * (v > 9 ? 100 : 10) + v) % 97; }
+    return rem === 1;
+  }
+  function maskPii(t, o) {
+    t = splitApply(t, p => p.replace(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g, m => {
+      const d = m.replace(/\D/g, '');
+      if (d.length < 13 || d.length > 19 || /^1[5-9]\d{11}$/.test(d) || !luhn(d)) return m;
+      return tok('CARD', m);
+    }));
+    t = splitApply(t, p => p.replace(/(?<![\w])[A-Z]{2}\d{2}[A-Z0-9]{11,30}(?![\w])/g, m => (m.length >= 15 && m.length <= 34 && ibanOk(m)) ? tok('IBAN', m) : m));
+    t = splitApply(t, p => p.replace(/(?<![\d\-])\d{3}-\d{2}-\d{4}(?![\d\-])/g, m => tok('SSN', m)));
+    t = splitApply(t, p => p.replace(/(?<!\w)\+\d{1,3}[ \-]?\d{2,4}[ \-]?\d{3,4}[ \-]?\d{3,4}\b/g, m => tok('PHONE', m)));
+    if (o.qid) t = splitApply(t, p => p.replace(/(?<![\d.\-:])[23]\d{10}(?![\d.\-:])/g, m => tok('NATID', m)));
+    return t;
+  }
+  function maskGuids(t) { return splitApply(t, p => p.replace(GUIDRE, m => tok('ID', m))); }
+  function maskMacs(t) {
+    return splitApply(t, p => p
+      .replace(/(?<![\w:\-])(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}(?![\w:\-])/g, m => tok('MAC', m))
+      .replace(/(?<![\w.])[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}(?![\w.])/g, m => tok('MAC', m))
+      .replace(/(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])/g, m => {
+        if (m === '::' || m === '::1') return m;
+        const ok = m.includes('::') ? (/^[0-9a-f:]+$/i.test(m) && !/:::/.test(m) && m.length >= 4) : (m.split(':').length === 8 && m.split(':').every(g => /^[0-9a-f]{1,4}$/i.test(g)));
+        return ok ? tok('IPV6', m) : m;
+      }));
+  }
+  function ipKind(ip, off, str) {
+    const p = str[off - 1], p2 = str[off - 2] || '';
+    if (p === '/' && /[A-Za-z]/.test(p2)) return null;
+    if (/\b(?:version|ver|build|rev|v)\.?\s*$/i.test(str.slice(Math.max(0, off - 9), off))) return null;
+    const a = ip.split('.').map(Number);
+    if (a[0] === 127 || a[0] === 0 || a[0] >= 224) return null;
+    const priv = a[0] === 10 || (a[0] === 172 && a[1] >= 16 && a[1] <= 31) || (a[0] === 192 && a[1] === 168) || (a[0] === 169 && a[1] === 254) || (a[0] === 100 && a[1] >= 64 && a[1] <= 127);
+    return priv ? 'IP_INT' : 'IP_EXT';
+  }
+  function maskIPv4(t, o) {
+    return t.replace(IPV4, (m, off, str) => {
+      const k = ipKind(m, off, str);
+      if (!k || (k === 'IP_EXT' && o.publicIp === 'keep')) return m;
+      return tok(k, m);
+    });
+  }
+  function fqdnKind(name, o) {
+    const l = name.toLowerCase(), labels = l.split('.');
+    if (!TLDS.has(labels[labels.length - 1]) || allow.has(l)) return null;
+    const tenant = TENANT.some(s => l.endsWith('.' + s));
+    if (!tenant && o.vendor && VENDOR.some(s => l === s || l.endsWith('.' + s))) return null;
+    return labels.length >= 3 ? 'HOST' : 'DOMAIN';
+  }
+  function maskFqdn(t, o) {
+    return splitApply(t, p => p.replace(FQDNRE, m => {
+      const k = fqdnKind(m, o); if (!k) return m;
+      return k === 'HOST' ? hostTok(m) : tok('DOMAIN', m);
+    }));
+  }
+  function maskPaths(t) {
+    const seg = s => {
+      const i = s.lastIndexOf('.');
+      return (i > 0 && i < s.length - 1 && s.length - i <= 6) ? tok('PATH', s.slice(0, i)) + s.slice(i) : tok('PATH', s);
+    };
+    const doPath = p => p.split('/').map(s => s && !/^\{/.test(s) ? seg(s) : s).join('/');
+    t = t.replace(/\b(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|PROPFIND)(\s+)(\/[^\s"?\\]*)/g, (m, v, sp, p) => v + sp + doPath(p));
+    t = t.replace(/(\{(?:HOST|DOMAIN)_\d+\}(?::\d+)?)(\/[^\s"'?#\\<>]*)/g, (m, h, p) => h + doPath(p));
+    return t;
+  }
+  function maskB64(t) {
+    return splitApply(t, p => p.replace(/(?<![A-Za-z0-9+\/=])[A-Za-z0-9+\/]{40,}={0,2}(?![A-Za-z0-9+\/=])/g, m => (/[a-z]/.test(m) && /[A-Z]/.test(m) && /\d/.test(m)) ? (bump('SECRET'), '{SECRET}') : m));
+  }
+  function propagate(t) {
+    const ent = [];
+    for (const e of state.map.values()) {
+      if (!['USER','HOST','DOMAIN','ORG','ID','VALUE'].includes(e.cat)) continue;
+      const v = e.original;
+      if (v.length < 3 || /^\d+$/.test(v) || STOP.has(v.toLowerCase()) || isKnown(v) || v.length > 80) continue;
+      ent.push([v.toLowerCase(), e.token]);
+    }
+    for (const [k, tk] of state.alias) if (k.length >= 3 && !STOP.has(k)) ent.push([k, tk]);
+    if (!ent.length) return t;
+    const lookup = new Map(ent);
+    const keys = [...lookup.keys()].sort((a, b) => b.length - a.length).slice(0, 4000);
+    const re = new RegExp('(?<![A-Za-z0-9_])(?:' + keys.map(esc).join('|') + ')(?![A-Za-z0-9_])', 'gi');
+    return splitApply(t, p => p.replace(re, m => { const tk = lookup.get(m.toLowerCase()); if (!tk) return m; bump(tk.replace(/[{}]|_\d+/g, '')); return tk; }));
+  }
+  function maskCustom(t, o) {
+    const ws = (o.custom || []).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!ws.length) return t;
+    const re = new RegExp(ws.map(esc).join('|'), 'gi');
+    return splitApply(t, p => p.replace(re, m => tok('ORG', m)));
+  }
+
+  function mask(text, opts) {
+    const o = Object.assign({}, DEFAULTS, opts || {});
+    allow = new Set((o.allow || []).map(s => s.trim().toLowerCase()).filter(Boolean));
+    state.stats = {};
+    const km = buildKeyMap(o);
+    let t = text;
+    t = maskSecrets(t);
+    if (o.subject) t = maskSubjectLines(t);
+    if (o.syslog) t = maskSyslog(t, o);
+    if (o.fields || o.subject) { t = maskXml(t, o, km); }
+    t = maskKV(t, o, km);
+    if (o.fields && o.win) t = maskWinText(t, o);
+    if (o.email) t = maskEmails(t);
+    if (o.qv) t = maskQuery(t);
+    if (o.win) t = maskWin(t, o);
+    if (o.guid) t = maskGuids(t);
+    if (o.net) t = maskMacs(t);
+    if (o.ips) t = maskIPv4(t, o);
+    if (o.pii) t = maskPii(t, o);
+    if (o.fqdn) t = maskFqdn(t, o);
+    if (o.reqpath) t = maskPaths(t);
+    if (o.b64) t = maskB64(t);
+    if (o.prop) t = propagate(t);
+    t = maskCustom(t, o);
+    return { out: t, stats: Object.assign({}, state.stats) };
+  }
+
+  function unmask(text) {
+    let n = 0;
+    const out = text.replace(/\{[A-Z]+(?:_[A-Z]+)*_\d+\}/g, m => state.rev.has(m) ? (n++, state.rev.get(m)) : m);
+    return { out, n };
+  }
+
+  function residual(out, opts) {
+    const o = Object.assign({}, DEFAULTS, opts || {});
+    allow = new Set((o.allow || []).map(s => s.trim().toLowerCase()).filter(Boolean));
+    const res = [];
+    const push = (label, arr) => { if (arr.length) res.push({ label, n: arr.length, items: [...new Set(arr)].slice(0, 6) }); };
+    const ips = [];
+    out.replace(IPV4, (m, off, str) => { const k = ipKind(m, off, str); if (k && !(k === 'IP_EXT' && o.publicIp === 'keep') && !allow.has(m)) ips.push(m); return m; });
+    if (o.ips) push('IPv4 addresses still visible', ips);
+    if (o.email) push('Email addresses still visible', (out.match(EMAILRE) || []).filter(x => !allow.has(x.toLowerCase())));
+    if (o.guid) push('GUIDs still visible', out.match(GUIDRE) || []);
+    push('Secret-looking strings', [...(out.match(JWTRE) || []), ...(out.match(CLOUDKEYRE) || [])]);
+    if (o.fqdn) { const fq = []; out.replace(FQDNRE, m => { if (fqdnKind(m, o)) fq.push(m); return m; }); push('Hostnames or domains still visible', fq); }
+    const low = out.toLowerCase();
+    push('Keywords from your list still present', (o.custom || []).filter(k => k && low.includes(k.toLowerCase())));
+    return res;
+  }
+
+  function candidates(text) {
+    const gen = new Set(['admin','api','assets','static','js','css','img','images','login','logout','index','home','public','vendor','lib','libs','dist','content','scripts','fonts','bootstrap','jquery','owa','ecp','autodiscover','ews','rpc','mapi','wp-content','wp-admin','favicon','robots']);
+    const c = new Map();
+    const re = /(?:\b(?:GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|PROPFIND)\s+|https?:\/{0,2}[^\/\s"'\\]+)\/([^\s"'?#\\\/]+)/g;
+    let m;
+    while ((m = re.exec(text))) {
+      const s = m[1];
+      if (s.length < 3 || s.includes('.') || s.startsWith('{') || gen.has(s.toLowerCase())) continue;
+      c.set(s, (c.get(s) || 0) + 1);
+    }
+    return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14);
+  }
+
+  function reset() { state.map.clear(); state.rev.clear(); state.counters = {}; state.stats = {}; state.alias.clear(); }
+  function exportMap() { return [...state.map.values()].map(e => ({ token: e.token, cat: e.cat, original: e.original })); }
+  function importMap(arr) {
+    arr.forEach(e => {
+      if (!e || !/^\{[A-Z]+(?:_[A-Z]+)*_\d+\}$/.test(e.token) || typeof e.original !== 'string') return;
+      const n = +e.token.match(/_(\d+)\}$/)[1], cat = e.token.slice(1, e.token.lastIndexOf('_'));
+      state.counters[cat] = Math.max(state.counters[cat] || 0, n);
+      state.map.set(e.original.toLowerCase(), { token: e.token, original: e.original, cat });
+      state.rev.set(e.token, e.original);
+    });
+  }
+  function snapshot() { return { map: new Map(state.map), rev: new Map(state.rev), counters: Object.assign({}, state.counters), alias: new Map(state.alias) }; }
+  function restore(s) { state.map = s.map; state.rev = s.rev; state.counters = s.counters; state.alias = s.alias; state.stats = {}; }
+  return { mask, unmask, residual, candidates, reset, exportMap, importMap, snapshot, restore, state, DEFAULTS };
+})();
+</script>
+
+<script>
+/* ======================= UI ======================= */
+(() => {
+  const $ = s => document.querySelector(s);
+  const LABEL = { USER:'Users', HOST:'Hosts', DOMAIN:'Domains', ORG:'Customer or org', ID:'IDs and GUIDs', VALUE:'Custom fields', IP_INT:'Internal IPs', IP_EXT:'Public IPs', IPV6:'IPv6', MAC:'MAC', EMAIL:'Emails', SID:'SIDs', PATH:'URL paths', PHONE:'Phones', SUBJECT:'Email subjects', NATID:'National IDs', CARD:'Cards', IBAN:'IBAN', SSN:'SSN', QV:'Query values', SECRET:'Secrets' };
+  let lastIn = '', lastOut = '', lastLeaks = 0;
+  const lines = id => $('#' + id).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const chk = id => $('#' + id).checked;
+
+  function opts() {
+    return { fields: chk('o_fields'), ips: chk('o_ips'), publicIp: $('#o_pub').value, net: chk('o_net'), email: chk('o_email'), fqdn: chk('o_fqdn'),
+      vendor: chk('o_vendor'), win: chk('o_win'), known: chk('o_known'), guid: chk('o_guid'), subject: chk('o_subject'), pii: chk('o_pii'), qid: chk('o_qid'),
+      syslog: chk('o_syslog'), prop: chk('o_prop'), qv: chk('o_qv'), reqpath: chk('o_reqpath'), b64: chk('o_b64'),
+      custom: lines('o_custom'), allow: lines('o_allow'), extra: lines('o_extra') };
+  }
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1600); }
+
+  function renderOut(text) {
+    const box = $('#out'); box.textContent = '';
+    const parts = text.split(/(\{[A-Z]+(?:_[A-Z]+)*(?:_\d+)?\})/);
+    const frag = document.createDocumentFragment();
+    parts.forEach((p, i) => {
+      if (i % 2) { const s = document.createElement('span'); s.className = p === '{SECRET}' ? 's' : 't'; s.textContent = p; frag.appendChild(s); }
+      else if (p) frag.appendChild(document.createTextNode(p));
+    });
+    box.appendChild(frag);
+  }
+  function chips(el, entries, onClick) {
+    el.textContent = '';
+    if (!entries.length) { const s = document.createElement('span'); s.className = 'sub'; s.textContent = 'Nothing matched.'; el.appendChild(s); return; }
+    entries.forEach(([k, v]) => {
+      const c = document.createElement('span'); c.className = 'chip';
+      c.append(document.createTextNode(k));
+      const b = document.createElement('b'); b.textContent = v; c.appendChild(b);
+      if (onClick) { c.classList.add('btnchip'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.onclick = () => onClick(k); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(k); } }; }
+      el.appendChild(c);
+    });
+  }
+
+  function run() {
+    const text = $('#inp').value;
+    if (!text.trim()) { toast('Paste a log first'); return; }
+    lastIn = text;
+    const t0 = performance.now();
+    const o = opts();
+    const r = Engine.mask(text, o);
+    lastOut = r.out;
+    renderOut(r.out);
+    const total = Object.values(r.stats).reduce((a, b) => a + b, 0);
+    const ents = Object.entries(r.stats).sort((a, b) => b[1] - a[1]).map(([k, v]) => [LABEL[k] || k, v]);
+    $('#stats').textContent = '';
+    const h = document.createElement('span'); h.className = 'sub'; h.textContent = total + ' values masked in ' + Math.round(performance.now() - t0) + ' ms'; $('#stats').appendChild(h);
+    const wrap = document.createElement('span'); wrap.style.display = 'contents'; $('#stats').appendChild(wrap);
+    ents.forEach(([k, v]) => { const c = document.createElement('span'); c.className = 'chip'; c.append(document.createTextNode(k)); const b = document.createElement('b'); b.textContent = v; c.appendChild(b); $('#stats').appendChild(c); });
+    $('#inInfo').innerHTML = ''; const s = document.createElement('span'); s.className = 'sub'; s.textContent = text.split(/\r?\n/).length + ' lines, ' + text.length.toLocaleString() + ' characters'; $('#inInfo').appendChild(s);
+    review(r.out, o, text);
+    renderMap();
+  }
+
+  function review(out, o, orig) {
+    const box = $('#reviewBody'); box.textContent = '';
+    const res = Engine.residual(out, o);
+    lastLeaks = res.length;
+    const addH = txt => { const h = document.createElement('div'); h.style.fontWeight = '600'; h.style.margin = '4px 0 6px'; h.textContent = txt; box.appendChild(h); };
+    addH('Leak check on the masked output');
+    if (!res.length) {
+      const d = document.createElement('div'); d.className = 'find good'; d.textContent = 'No leftover IPs, emails, GUIDs, hostnames, secrets or listed keywords found. Still give it a quick read.'; box.appendChild(d);
+    } else res.forEach(f => {
+      const d = document.createElement('div'); d.className = 'find';
+      d.append(document.createTextNode(f.label + ' (' + f.n + '): '));
+      f.items.forEach((x, i) => { const c = document.createElement('code'); c.textContent = x; d.appendChild(c); if (i < f.items.length - 1) d.append(document.createTextNode(', ')); });
+      box.appendChild(d);
+    });
+    const cands = Engine.candidates(orig).filter(([k]) => !o.custom.some(c => c.toLowerCase() === k.toLowerCase()));
+    if (cands.length) {
+      const h = document.createElement('div'); h.style.margin = '16px 0 6px'; h.style.fontWeight = '600'; h.textContent = 'Internal names that look like app or site paths. Click to add to your keyword list and mask again.'; box.appendChild(h);
+      const row = document.createElement('div'); row.className = 'chips'; row.style.border = '0'; row.style.padding = '0'; box.appendChild(row);
+      chips(row, cands, k => { const ta = $('#o_custom'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + k; persist(); run(); });
+    }
+  }
+
+  function renderMap() {
+    const tb = $('#mapTbl tbody'); tb.textContent = '';
+    Engine.exportMap().sort((a, b) => a.token.localeCompare(b.token, undefined, { numeric: true })).forEach(e => {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'); a.className = 'mono'; a.textContent = e.token;
+      const b = document.createElement('td'); b.textContent = LABEL[e.cat] || e.cat;
+      const c = document.createElement('td'); c.className = 'mono orig'; c.textContent = e.original;
+      tr.append(a, b, c); tb.appendChild(tr);
+    });
+  }
+
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    toast(msg || 'Copied');
+  }
+  function download(name, text, type) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function readFile(file, cb) { const r = new FileReader(); r.onload = () => cb(String(r.result)); r.readAsText(file); }
+
+  /* wiring */
+  $('#btnMask').onclick = run;
+  $('#inp').addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); run(); } });
+  $('#inp').addEventListener('paste', () => setTimeout(run, 30));
+  $('#btnCopy').onclick = () => lastOut ? copy(lastOut, lastLeaks ? 'Copied, but the leak check has ' + lastLeaks + ' warning(s). Review first.' : 'Masked log copied') : toast('Nothing to copy yet');
+  $('#btnSave').onclick = () => lastOut ? download('masked-log.txt', lastOut) : toast('Nothing to save yet');
+  $('#btnOpen').onclick = () => $('#fileIn').click();
+  $('#fileIn').onchange = e => { const f = e.target.files[0]; if (f) readFile(f, t => { $('#inp').value = t; run(); }); e.target.value = ''; };
+  const inp = $('#inp');
+  ['dragover', 'drop'].forEach(ev => inp.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' && e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0], t => { inp.value = t; run(); }); }));
+
+  function wipe(all) {
+    $('#inp').value = ''; $('#out').textContent = ''; $('#uIn').value = ''; $('#uOut').value = ''; lastIn = lastOut = '';
+    $('#stats').innerHTML = '<span class="sub">Masked counts show here.</span>';
+    $('#reviewBody').innerHTML = '<span class="sub">Run a mask first.</span>';
+    if (all) { Engine.reset(); renderMap(); }
+  }
+  $('#btnClear').onclick = () => { wipe(true); toast('Everything wiped'); };
+  $('#btnNew').onclick = () => { Engine.reset(); renderMap(); toast('Token map reset'); };
+
+  $('#btnUn').onclick = () => { const r = Engine.unmask($('#uIn').value); $('#uOut').value = r.out; $('#unInfo').textContent = r.n + ' tokens restored'; };
+  $('#btnUnCopy').onclick = () => copy($('#uOut').value, 'Restored text copied');
+
+  $('#btnExport').onclick = () => download('logshield-token-map.json', JSON.stringify(Engine.exportMap(), null, 2), 'application/json');
+  $('#btnImport').onclick = () => $('#mapIn').click();
+  $('#mapIn').onchange = e => { const f = e.target.files[0]; if (f) readFile(f, t => { try { Engine.importMap(JSON.parse(t)); renderMap(); toast('Map imported'); } catch (x) { toast('That file is not a valid map'); } }); e.target.value = ''; };
+
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+    document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== 'p-' + b.dataset.tab);
+  });
+
+  /* presets */
+  const PRESETS = {
+    balanced: { o_fields:1, o_ips:1, o_net:1, o_email:1, o_fqdn:1, o_vendor:1, o_win:1, o_known:1, o_guid:1, o_pii:1, o_qid:1, o_subject:1, o_syslog:1, o_prop:1, o_qv:0, o_reqpath:0, o_b64:0, o_pub:'mask' },
+    strict:   { o_fields:1, o_ips:1, o_net:1, o_email:1, o_fqdn:1, o_vendor:0, o_win:1, o_known:0, o_guid:1, o_pii:1, o_qid:1, o_subject:1, o_syslog:1, o_prop:1, o_qv:1, o_reqpath:1, o_b64:1, o_pub:'mask' },
+    hunting:  { o_fields:1, o_ips:1, o_net:1, o_email:1, o_fqdn:1, o_vendor:1, o_win:1, o_known:1, o_guid:1, o_pii:1, o_qid:1, o_subject:1, o_syslog:1, o_prop:1, o_qv:0, o_reqpath:0, o_b64:0, o_pub:'keep' }
+  };
+  $('#o_preset').onchange = e => {
+    const p = PRESETS[e.target.value]; if (!p) return;
+    Object.entries(p).forEach(([id, v]) => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+    persist(); toast('Preset applied. Press Mask again.');
+  };
+
+  /* self-test */
+  const T = String.raw;
+  const FIX = [
+    { name: 'FortiSIEM raw (Apache via agent)', input: T`2026-01-15T08:00:01Z SRV01.corp.example 10.20.30.40 AccelOps-WUA-UserFile-fsmagent [customer]="Acme" [MachineGuid]="abc123" [msg]="10.20.30.55 - - [15/Jan/2026:08:00:01 +0300] \"GET /portal/login HTTP/1.1\" 200 512 \"https://intranet.corp.example/home\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Safari/537.36\""`,
+      gone: ['SRV01', '10.20.30.40', '10.20.30.55', 'Acme', 'abc123', 'intranet.corp.example'], kept: ['Chrome/158.0.0.0', ' 200 512', 'GET /portal/login', '08:00:01 +0300'], roundtrip: true },
+    { name: 'Windows event XML', input: `<Event><System><Computer>DC01.corp.example</Computer></System><EventData><Data Name='TargetUserName'>jsmith</Data><Data Name='TargetDomainName'>CORP</Data><Data Name='IpAddress'>192.168.5.9</Data><Data Name='TargetUserSid'>S-1-5-21-111-222-333-1105</Data></EventData></Event>`,
+      gone: ['DC01', 'jsmith', '192.168.5.9', '111-222-333'], kept: ['-1105', 'TargetUserName'], roundtrip: true },
+    { name: 'FortiOS key=value', input: `date=2026-01-15 devname="FG-HQ" devid="FGT60F0000001" srcip=10.1.1.5 dstip=203.0.113.9 user="ahmed.k" action="accept" service="HTTPS"`,
+      gone: ['FG-HQ', 'FGT60F0000001', '10.1.1.5', '203.0.113.9', 'ahmed.k'], kept: ['action="accept"', 'service="HTTPS"'], roundtrip: true },
+    { name: 'Secrets are removed', input: `Authorization: Bearer abcdefghijklmnop1234567890 password=hunter2 token=xyz123 https://bob:pa55@host.example/x`,
+      gone: ['abcdefghijklmnop', 'hunter2', 'xyz123', 'pa55'], kept: ['{SECRET}'], roundtrip: false },
+    { name: 'Email subject and addresses', input: T`From: a@corp.example
+Subject: Invoice for patient Ahmed Ali
+{"Subject":"Re: Contract renewal","Sender":"b@partner.example"}`,
+      gone: ['a@corp.example', 'patient Ahmed', 'Contract renewal', 'b@partner.example'], kept: ['Subject:'], roundtrip: true },
+    { name: 'Versions are not IPs', input: `Windows Server 2019 10.0.17763 Chrome/158.0.0.0 version 1.2.3.4 mask 255.255.255.0 loopback 127.0.0.1`,
+      gone: [], kept: ['10.0.17763', 'Chrome/158.0.0.0', '1.2.3.4', '255.255.255.0', '127.0.0.1'], roundtrip: true }
+  ];
+  $('#btnTest').onclick = () => {
+    const snap = Engine.snapshot(); Engine.reset();
+    const tb = $('#testTbl tbody'); tb.textContent = ''; let pass = 0;
+    FIX.forEach(f => {
+      const r = Engine.mask(f.input, {}); const bad = [];
+      f.gone.forEach(g => { if (r.out.includes(g)) bad.push('still visible: ' + g); });
+      f.kept.forEach(k => { if (!r.out.includes(k)) bad.push('lost: ' + k); });
+      if (f.roundtrip && Engine.unmask(r.out).out !== f.input) bad.push('restore did not match the original');
+      const ok = !bad.length; if (ok) pass++;
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'); a.textContent = f.name;
+      const b = document.createElement('td'); b.textContent = ok ? 'PASS' : 'FAIL'; b.style.color = ok ? 'var(--ok)' : 'var(--bad)'; b.style.fontWeight = '600';
+      const c = document.createElement('td'); c.textContent = ok ? 'All expectations met' : bad.join(', ');
+      tr.append(a, b, c); tb.appendChild(tr);
+    });
+    Engine.restore(snap);
+    $('#testInfo').textContent = pass + ' of ' + FIX.length + ' checks passed';
+  };
+  console.info('LogShield v1.1 by Yousef Madi');
+
+  /* optional settings persistence (settings only) */
+  const KEY = 'logshield.settings';
+  function persist() {
+    if (!chk('o_remember')) return;
+    try {
+      const d = { remember: true };
+      document.querySelectorAll('[data-persist]').forEach(el => d[el.id] = el.type === 'checkbox' ? el.checked : el.value);
+      localStorage.setItem(KEY, JSON.stringify(d));
+    } catch (e) {}
+  }
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d && d.remember) {
+      $('#o_remember').checked = true;
+      document.querySelectorAll('[data-persist]').forEach(el => { if (el.id in d) { if (el.type === 'checkbox') el.checked = d[el.id]; else el.value = d[el.id]; } });
+    }
+  } catch (e) {}
+  document.querySelectorAll('[data-persist]').forEach(el => el.addEventListener('change', persist));
+  $('#o_remember').addEventListener('change', () => { if (chk('o_remember')) persist(); else { try { localStorage.removeItem(KEY); } catch (e) {} } });
+  $('#o_custom').addEventListener('input', persist); $('#o_allow').addEventListener('input', persist); $('#o_extra').addEventListener('input', persist);
+})();
+</script>
+</body>
+</html>
